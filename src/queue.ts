@@ -1,3 +1,6 @@
+import { POOL_SLOTS, PREALLOCATE } from './constants';
+
+
 class Node<T> {
     data: (T | undefined)[];
     next: Node<T> | null = null;
@@ -11,6 +14,8 @@ class Queue<T> {
     private head: Node<T> | null = null;
     private headIndex = 0;
     private pool: Node<T> | null = null;
+    private pooled = 0;
+    private poolLimit: number;
     private preallocate: number;
     private size = 0;
     private tail: Node<T> | null = null;
@@ -18,6 +23,16 @@ class Queue<T> {
 
 
     constructor(preallocate: number) {
+        if (preallocate < 1) {
+            preallocate = PREALLOCATE;
+        }
+
+        // Longest array is 2^32 - 1
+        if (!Number.isInteger(preallocate) || preallocate >= 2 ** 32) {
+            throw new Error(`@esportsplus/queue: preallocate must be an integer below 2^32, received ${preallocate}`);
+        }
+
+        this.poolLimit = Math.max(1, Math.floor(POOL_SLOTS / preallocate));
         this.preallocate = preallocate;
     }
 
@@ -27,6 +42,7 @@ class Queue<T> {
 
         if (node) {
             this.pool = node.next;
+            this.pooled--;
             node.next = null;
             return node;
         }
@@ -35,8 +51,14 @@ class Queue<T> {
     }
 
     private release(node: Node<T>) {
+        // Pool is full, let GC take the node so a burst does not pin its peak memory
+        if (this.pooled >= this.poolLimit) {
+            return;
+        }
+
         node.next = this.pool;
         this.pool = node;
+        this.pooled++;
     }
 
 
@@ -76,18 +98,22 @@ class Queue<T> {
     clear() {
         let head = this.head;
 
-        // Move all nodes to pool
-        while (head !== null) {
-            let next = head.next;
+        // A lone node is wiped and kept, it costs less than allocating a replacement. Several nodes are
+        // dropped: pooling them as is would retain every value, and wiping them scales with length
+        if (head !== null && head === this.tail) {
+            let data = head.data;
 
-            this.release(head);
-            head = next;
+            for (let i = this.headIndex, n = this.tailIndex; i < n; i++) {
+                data[i] = undefined;
+            }
+        }
+        else {
+            this.head = null;
+            this.tail = null;
         }
 
-        this.head = null;
         this.headIndex = 0;
         this.size = 0;
-        this.tail = null;
         this.tailIndex = 0;
     }
 

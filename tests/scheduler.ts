@@ -200,8 +200,15 @@ describe('Scheduler', () => {
             expect(executed).toEqual([1, 2]);
             expect(s.length).toBe(2);
 
-            // Advance time past interval (1000ms / 2 = 500ms)
+            // Half the interval is not enough
             vi.setSystemTime(1501);
+
+            captured!();
+
+            expect(executed).toEqual([1, 2]);
+
+            // Advance time past interval (1000ms)
+            vi.setSystemTime(2001);
 
             captured!();
 
@@ -228,7 +235,7 @@ describe('Scheduler', () => {
 
             expect(executed).toEqual([1]);
 
-            // Try again too soon (interval = 1000ms / 1 = 1000ms)
+            // Try again too soon (interval = 1000ms)
             vi.setSystemTime(1500);
 
             captured!();
@@ -290,7 +297,7 @@ describe('Scheduler', () => {
             expect(s.length).toBe(0);
         });
 
-        it('throttle(0, ms) creates Infinity interval, preventing execution', () => {
+        it('throttle(0, ms) throws and leaves the scheduler as it was', () => {
             vi.useFakeTimers();
             vi.setSystemTime(1000);
 
@@ -299,14 +306,14 @@ describe('Scheduler', () => {
                 q = new Queue<Task>(128),
                 s = new Scheduler(q, (task) => { captured = task; });
 
-            s.throttle(0, 1000);
+            expect(() => s.throttle(0, 1000)).toThrow('throttle limit must be an integer of 1 or more, received 0');
 
             s.add(() => executed.push(1));
 
             captured!();
 
-            expect(executed).toEqual([]);
-            expect(s.length).toBe(1);
+            expect(executed).toEqual([1]);
+            expect(s.length).toBe(0);
         });
 
         it('throttle(limit, 0) creates zero interval, always allows execution', () => {
