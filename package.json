@@ -1,7 +1,7 @@
 {
     "author": "ICJR",
     "devDependencies": {
-        "@esportsplus/typescript": "^0.42.2",
+        "@esportsplus/typescript": "^0.43.1",
         "@types/node": "^26.6.12",
         "vitest": "^5.1.2"
     },
@@ -17,8 +17,9 @@
         "url": "https://github.com/esportsplus/queue"
     },
     "scripts": {
-        "build": "tsc -p tsconfig.build.json",
+        "build": "esportsplus-tsc -p tsconfig.build.json",
         "build:test": "pnpm build && pnpm test",
+        "prepare": "pnpm build",
         "prepublishOnly": "pnpm build",
         "test": "vitest run"
     },

@@ -73,7 +73,7 @@ api.micro = () => {
     // Fallback: bind then() to resolved promise to preserve context
     let resolved = Promise.resolve();
 
-    return new Scheduler(api(), (task) => resolved.then(task), yielder);
+    return new Scheduler(api(), (task) => void resolved.then(task), yielder);
 };
 
 api.raf = () => {
